@@ -119,7 +119,7 @@ export default function MasterTable<T extends { id: string }>(p: Props<T>) {
       <div className="tbl-wrap">
         <table className="list">
           <thead><tr>
-            {listFields.map(f => <th key={f.key} className={f.numeric ? 'num' : undefined}>{f.label}</th>)}
+            {listFields.map(f => <th key={f.key} className={f.numeric ? 'num' : undefined}>{headLabel(f.label)}</th>)}
             {p.canEdit && <th />}
           </tr></thead>
           <tbody>
@@ -156,4 +156,10 @@ function friendly(msg: string) {
   if (msg.includes('foreign key')) return 'ほかのデータで使われているので削除できません。「使う」のチェックを外すと、一覧に出なくなります。'
   if (msg.includes('row-level security') || msg.includes('permission denied')) return 'この操作は管理者だけができます。'
   return msg
+}
+
+/** 一覧の見出し：「仕入れ価格（税抜・円）」のかっこの中は2行目に小さく出す（表が横に長くならないように） */
+function headLabel(label: string) {
+  const m = label.match(/^(.+?)（(.+)）$/)
+  return m ? <>{m[1]}<span className="th-sub">{m[2]}</span></> : label
 }
