@@ -127,6 +127,8 @@ textarea { width: 100%; min-height: 64px; resize: vertical; }
 .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-fg); }
 .btn.small { padding: 3px 10px; font-size: 13px; border-radius: 7px; }
 .btn.quiet { border-color: transparent; color: var(--muted); background: none; }
+/* 控えめなボタン（ひな形など）：うすいグレーの枠と地 */
+.btn.subtle { border-color: var(--line); background: var(--head); color: var(--muted); }
 .btn.danger { border-color: var(--danger); color: var(--danger); }
 .btn.danger:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); }
 .btn.wide { width: 100%; margin-top: 8px; padding: 10px 16px; }

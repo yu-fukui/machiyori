@@ -44,7 +44,7 @@ export default function CsvImport({ headers, parse, importRows, unit, help }: {
   return (
     <>
       <label className="btn">CSV 読み込み<input ref={input} type="file" accept=".csv,text/csv" hidden onChange={e => pick(e.target.files?.[0])} /></label>
-      <button className="btn quiet" onClick={() => writeCsv([], headers, 'ひな形.csv')}>ひな形</button>
+      <button className="btn subtle" onClick={() => writeCsv([], headers, 'ひな形.csv')}>ひな形</button>
       {(parsed || msg) && (
         <div className="confirm full">
           {parsed && <>
