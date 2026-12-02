@@ -56,6 +56,8 @@ export interface Item {
   min_stock: number | null   // 発注ライン。手で発注するときの目安（在庫がこれを下回ると発注画面の行が赤くなる）
   note: string               // 備考。使う／使わないを切り替えたときの理由もここに残す
   target_stock: number | null   // 設定在庫数。在庫 CSV から自動で入れる数量は「設定在庫数 − 在庫」。空なら自動で入れない
+  case_qty: number | null    // 入数（単位がケースのとき、1ケース何個か）。在庫・発注ライン・設定在庫数・まとめ数は個で数え、発注数はケースに切り上げる
+  order_lot: number | null   // まとめ数（個）。在庫が発注ライン以下かつまとめ数以下になったら、まとめ数を自動で入れる
   active: boolean
 }
 
@@ -107,6 +109,7 @@ export interface OrderLine {
   price: number
   tax_rate: number
   qty: number
+  case_qty?: number | null   // 作った時点の入数
 }
 
 export interface Order {

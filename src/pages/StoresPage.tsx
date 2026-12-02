@@ -8,7 +8,7 @@ export default function StoresPage() {
   const { stores, isAdmin, reload, toast } = useApp()
 
   const fields: Field<Store>[] = [
-    { key: 'code', label: '店舗コード', required: true, placeholder: '例 A、CAR', help: '英数字1〜4文字。発注番号に入ります（PO-A-20261027-001）', render: r => <span className="chip">{r.code}</span> },
+    { key: 'code', label: '店舗コード', required: true, placeholder: '例 A、CAR', help: '英数字1〜4文字。発注番号に入ります（PO-A-2612-15-01）', render: r => <span className="chip">{r.code}</span> },
     { key: 'name', label: '名称（店名・外販の名前）', required: true, placeholder: '例 本店、丸岡城さくらまつり出店' },
     { key: 'kind', label: '種類', type: 'select', required: true,
       options: [{ value: 'fixed', label: kindLabel.fixed }, { value: 'mobile', label: kindLabel.mobile }], help: '外販は1回ごとに登録します（名称・場所・期間）', render: r => kindLabel[r.kind] },

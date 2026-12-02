@@ -62,7 +62,7 @@ const OrderSheet = forwardRef<HTMLDivElement, { order: Order; settings: Settings
         <tbody>
           {lines.map(l => (
             <tr key={l.id}>
-              <td>{l.code && <span className="sheet-code">{l.code}</span>}{l.name}{l.spec && `　${l.spec}`}{l.tax_rate === 8 && ' ※'}</td>
+              <td>{l.code && <span className="sheet-code">{l.code}</span>}{l.name}{l.spec && `　${l.spec}`}{l.case_qty ? `　${l.case_qty}個入` : ''}{l.tax_rate === 8 && ' ※'}</td>
               <td className="r">{num(l.qty)}</td><td className="c">{l.unit}</td><td className="r">{num(l.price)}</td><td className="r">{num(l.price * l.qty)}</td>
             </tr>
           ))}

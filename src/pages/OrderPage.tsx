@@ -219,6 +219,20 @@ export default function OrderPage() {
     }
   }
 
+  // 在庫 CSV から自動で入れる発注数（発注の単位で）。入れないときは null
+  // ・まとめ数があれば：在庫が発注ライン以下、かつ まとめ数以下になったら、まとめ数
+  // ・なければ：在庫が設定在庫数より少なければ、設定在庫数 − 在庫
+  // 在庫・発注ライン・設定在庫数・まとめ数は個で数える。入数（ケース）があれば、ケースに切り上げる
+  function autoQty(i: Item, n: number | undefined) {
+    if (n === undefined) return null
+    let pieces: number | null = null
+    if (i.order_lot != null) {
+      if (n <= i.order_lot && (i.min_stock == null || n <= i.min_stock)) pieces = i.order_lot
+    } else if (i.target_stock != null && n < i.target_stock) pieces = i.target_stock - n
+    if (pieces == null || pieces <= 0) return null
+    return i.case_qty ? Math.ceil(pieces / i.case_qty) : pieces
+  }
+
   // 足りない数（設定在庫数 − 在庫数）。在庫か設定在庫数がなければ null
   function shortBy(i: Item) {
     const n = stock?.qty[i.id]
@@ -296,16 +310,17 @@ export default function OrderPage() {
     } catch (e) { setStockMsg(errorText(e)) }
   }
 
-  // 設定在庫数より在庫が少ない商品に「設定在庫数 − 在庫数」を入れる。数量が入っている商品はそのまま。入れた品数を返す
+  // 在庫 CSV から数量を入れる（autoQty）。数量が入っている商品はそのまま。入れた品数を返す
   function fillFromStock(qty: Record<string, number>) {
     const prev = autoFilled ?? {}
     const isAuto = (id: string) => prev[id] !== undefined && cart[id] === prev[id]   // 前に自動で入れて、手で直していない
     const add: Record<string, number> = {}
     for (const i of items) {
       const n = qty[i.id]
-      if (i.target_stock == null || n === undefined || n >= i.target_stock || (cart[i.id] && !isAuto(i.id))) continue
+      const q = autoQty(i, n)
+      if (q == null || (cart[i.id] && !isAuto(i.id))) continue
       if (supById[i.supplier_id]?.no_order) continue   // 発注しない取引先（100番台の生産者さんなど）
-      add[i.id] = i.target_stock - n
+      add[i.id] = q
     }
     setCart(c => {
       const next = { ...c }
@@ -330,7 +345,7 @@ export default function OrderPage() {
     if (!on) { clearAutoFilled(); return }
     if (!stock) return
     const filled = fillFromStock(stock.qty)
-    setStockMsg(filled ? `設定在庫数より少ない ${filled}品に「設定在庫数 − 在庫」の数量を入れました。数は直せます。` : '数量を入れる商品はありませんでした（設定在庫数が空か、在庫が足りているか、もう数量が入っています）。')
+    setStockMsg(filled ? `${filled}品に数量を入れました（まとめ数があればまとめ数、なければ「設定在庫数 − 在庫」。ケースの商品はケースに切り上げ）。数は直せます。` : '数量を入れる商品はありませんでした（設定在庫数・まとめ数が空か、在庫が足りているか、もう数量が入っています）。')
   }
 
   // 未登録の商品を、商品の CSV の形で書き出す（取引先・仕入れ価格などを書き足して「商品」画面で読み込む）
@@ -455,7 +470,7 @@ export default function OrderPage() {
         </div>
         {stock && <div className="toolbar">
           <label className="switch"><input type="checkbox" role="switch" checked={!!autoFilled} onChange={e => toggleAuto(e.target.checked)} />
-            <span className="switch-track" aria-hidden="true" />設定在庫数に足りない数を自動で入れる</label>
+            <span className="switch-track" aria-hidden="true" />在庫 CSV から発注数を自動で入れる（設定在庫数・まとめ数）</label>
           {Object.keys(cart).length > 0 && (clearAsk
             ? <span className="row">
                 <span className="small">入っている数量（{Object.keys(cart).length}品）をすべて消しますか？</span>
@@ -493,7 +508,7 @@ export default function OrderPage() {
                     aria-label={favs.has(i.id) ? `${i.name}をお気に入りから外す` : `${i.name}をお気に入りにする`}
                     onClick={() => toggleFav(i.id)}>{favs.has(i.id) ? '★' : '☆'}</button></td>
                   <td><span className="chip">{i.code}</span></td>
-                  <td className="col-name">{i.name}<div className="sub">{i.spec}{i.spec && ' ／ '}{i.unit}{i.tax_rate === 8 && ' ／ 軽減8%'}{i.sale_price != null && ` ／ 販売 ${yen(i.sale_price)}`}</div></td>
+                  <td className="col-name">{i.name}<div className="sub">{i.spec}{i.spec && ' ／ '}{i.unit}{i.case_qty ? `（${i.case_qty}個入）` : ''}{i.tax_rate === 8 && ' ／ 軽減8%'}{i.sale_price != null && ` ／ 販売 ${yen(i.sale_price)}`}</div></td>
                   <td className="sub col-supplier">{supName[i.supplier_id]}</td>
                   <td className="num">{yen(i.price)}</td>
                   <td className="num">{stock?.qty[i.id] ?? '—'}</td>
