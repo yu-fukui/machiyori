@@ -9,7 +9,7 @@ import CsvImport from '../components/CsvImport'
 import ActiveToggle from '../components/ActiveToggle'
 
 /** 商品の CSV の列（発注画面の「未登録の商品」の書き出しでも使う） */
-export const HEADERS = ['取引先コード', '取引先名', '品番（Airレジ）', '品名', '規格', '単位', '仕入れ価格', '販売価格', '税率', 'バーコード', '発注ライン', '設定在庫数', '入数', 'まとめ数', '使う', '備考']
+export const HEADERS = ['取引先コード', '取引先名', '品番（Airレジ）', '品名', '規格', '単位', '仕入れ価格', '販売価格', '税率', 'バーコード', '発注ライン', '発注数単位', '入数', '使う', '備考']
 
 /** 粗利率：販売価格（税込）から税を抜いた額に対する、仕入れ価格（税抜）との差 */
 function marginText(i: Pick<Item, 'price' | 'sale_price' | 'tax_rate'>) {
@@ -51,12 +51,10 @@ export default function ItemsPage() {
     { key: 'barcode', label: 'バーコード', help: '品番（Airレジ）で見つからないとき、在庫 CSV の「バーコード」と結びつけます', render: false },
     { key: 'min_stock', label: '発注ライン', type: 'number', numeric: true, help: '手で発注するときの目安です。在庫がこの数を下回ると、発注画面の行が赤くなります',
       render: r => r.min_stock == null ? <span className="muted">—</span> : r.min_stock },
-    { key: 'target_stock', label: '設定在庫数', type: 'number', numeric: true, help: '在庫 CSV から数量を自動で入れるとき、「設定在庫数 − 在庫」を数量にします。空なら自動で入れません',
-      render: r => r.target_stock == null ? <span className="muted">—</span> : r.target_stock },
+    { key: 'order_lot', label: '発注数単位（個）', type: 'number', numeric: true, help: '1回に発注する数です。在庫が発注ライン以下、かつ この数以下になったら、在庫 CSV からこの数を自動で入れます。空なら自動で入れません',
+      render: r => r.order_lot == null ? <span className="muted">—</span> : r.order_lot },
     { key: 'case_qty', label: '入数（1ケース何個）', type: 'number', numeric: true, help: '単位が「ケース」のときに入れます。在庫は個で数えるので、自動で入れる発注数はケースに切り上げます。発注書に「24個入」と出ます',
       render: r => r.case_qty == null ? <span className="muted">—</span> : `${r.case_qty}個入` },
-    { key: 'order_lot', label: 'まとめ数（個）', type: 'number', numeric: true, help: '在庫が発注ライン以下、かつ まとめ数以下になったら、この数を自動で入れます。空なら「設定在庫数 − 在庫」を入れます',
-      render: r => r.order_lot == null ? <span className="muted">—</span> : r.order_lot },
     { key: 'active', label: '使う', type: 'checkbox', form: false, render: r => <ActiveToggle item={r} onDone={() => load()} /> },
     { key: 'note', label: '備考', type: 'textarea', render: r => r.note ? <div className="note-cell" title={r.note}>{r.note}</div> : <span className="muted">—</span> },
   ]
@@ -69,7 +67,6 @@ export default function ItemsPage() {
       tax_rate: Number(v.tax_rate) === 8 ? 8 : 10, barcode: v.barcode?.toString().trim() ?? '',
       min_stock: v.min_stock == null || (v.min_stock as unknown) === '' ? null : Math.max(0, Math.round(Number(v.min_stock))),
       note: v.note ?? '',
-      target_stock: v.target_stock == null || (v.target_stock as unknown) === '' ? null : Math.max(0, Math.round(Number(v.target_stock))),
       case_qty: v.case_qty == null || (v.case_qty as unknown) === '' || Number(v.case_qty) <= 0 ? null : Math.round(Number(v.case_qty)),
       order_lot: v.order_lot == null || (v.order_lot as unknown) === '' || Number(v.order_lot) <= 0 ? null : Math.round(Number(v.order_lot)),
       active: v.active ?? true,
@@ -90,7 +87,7 @@ export default function ItemsPage() {
     writeCsv(items.map(i => ({
       取引先コード: byId[i.supplier_id]?.code ?? '', 取引先名: byId[i.supplier_id]?.name ?? '', '品番（Airレジ）': i.code ?? '', 品名: i.name,
       規格: i.spec, 単位: i.unit, 仕入れ価格: i.price, 販売価格: i.sale_price ?? '', 税率: i.tax_rate,
-      バーコード: i.barcode, 発注ライン: i.min_stock ?? '', 設定在庫数: i.target_stock ?? '', 入数: i.case_qty ?? '', まとめ数: i.order_lot ?? '', 使う: i.active ? '1' : '0', 備考: i.note,
+      バーコード: i.barcode, 発注ライン: i.min_stock ?? '', 発注数単位: i.order_lot ?? '', 入数: i.case_qty ?? '', 使う: i.active ? '1' : '0', 備考: i.note,
     })), HEADERS, '商品.csv')
   }
 
@@ -114,12 +111,12 @@ export default function ItemsPage() {
       const lineCol = '発注ライン' in r ? '発注ライン' : '最低在庫数' in r ? '最低在庫数' : null
       const minStock = lineCol ? toYen(r[lineCol]) : null
       if (minStock !== null && (!Number.isFinite(minStock) || minStock < 0)) { errors.push(`${line}行目：発注ライン「${r[lineCol!]}」が数字ではありません`); return }
-      const target = toYen(r['設定在庫数'])
-      if (target !== null && (!Number.isFinite(target) || target < 0)) { errors.push(`${line}行目：設定在庫数「${r['設定在庫数']}」が数字ではありません`); return }
       const caseQty = toYen(r['入数'])
       if (caseQty !== null && (!Number.isFinite(caseQty) || caseQty <= 0)) { errors.push(`${line}行目：入数「${r['入数']}」は1以上の数字にしてください`); return }
-      const lot = toYen(r['まとめ数'])
-      if (lot !== null && (!Number.isFinite(lot) || lot <= 0)) { errors.push(`${line}行目：まとめ数「${r['まとめ数']}」は1以上の数字にしてください`); return }
+      // 前のひな形の「まとめ数」の列も発注数単位として読む（「設定在庫数」の列は使わない）
+      const lotCol = '発注数単位' in r ? '発注数単位' : 'まとめ数' in r ? 'まとめ数' : null
+      const lot = lotCol ? toYen(r[lotCol]) : null
+      if (lot !== null && (!Number.isFinite(lot) || lot <= 0)) { errors.push(`${line}行目：発注数単位「${r[lotCol!]}」は1以上の数字にしてください`); return }
       // 品番は「品番（Airレジ）」の列、なければ前のひな形の「品番」の列から読む
       const code = (r['品番（Airレジ）'] ?? r['品番'] ?? '').replace(/^'/, '').trim()
       out.push({
@@ -127,12 +124,11 @@ export default function ItemsPage() {
         price: Math.round(price),
         // 販売価格の列がない CSV（前のひな形）では、登録ずみの販売価格を消さない
         ...('販売価格' in r ? { sale_price: sale === null ? null : Math.round(sale) } : {}),
-        // バーコード・発注ライン・設定在庫数の列がない CSV では、登録ずみの値を変えない
+        // バーコード・発注ライン・発注数単位・入数の列がない CSV では、登録ずみの値を変えない
         ...('バーコード' in r ? { barcode: (r['バーコード'] ?? '').replace(/^['#]/, '').trim() } : {}),
         ...(lineCol ? { min_stock: minStock === null ? null : Math.round(minStock) } : {}),
-        ...('設定在庫数' in r ? { target_stock: target === null ? null : Math.round(target) } : {}),
         ...('入数' in r ? { case_qty: caseQty === null ? null : Math.round(caseQty) } : {}),
-        ...('まとめ数' in r ? { order_lot: lot === null ? null : Math.round(lot) } : {}),
+        ...(lotCol ? { order_lot: lot === null ? null : Math.round(lot) } : {}),
         tax_rate: rate === '8' ? 8 : 10, active: !['0', 'いいえ', '×', 'false'].includes(r['使う'] ?? ''),
         ...('備考' in r ? { note: r['備考'] ?? '' } : {}),   // 備考の列がない CSV では、登録ずみの備考を変えない
       })
@@ -162,7 +158,7 @@ export default function ItemsPage() {
       title="商品"
       note={<>仕入れ価格は税抜、販売価格は税込で入れます。発注書には仕入れ価格が載ります。品番が同じ商品は CSV の読み込みで上書きされます。使わなくなった商品は、一覧の「使う」を押して「使わない」にすると発注画面に出なくなります（過去の発注書はそのまま）。切り替えるときは理由を書き、備考に残します。</>}
       rows={rows} fields={fields} canEdit={isAdmin} addLabel="商品を追加"
-      blank={{ supplier_id: sup || suppliers[0]?.id, unit: '個', price: 0, tax_rate: 10, barcode: '', min_stock: 10, target_stock: 18, case_qty: null, order_lot: null, active: true }}
+      blank={{ supplier_id: sup || suppliers[0]?.id, unit: '個', price: 0, tax_rate: 10, barcode: '', min_stock: 10, case_qty: null, order_lot: null, active: true }}
       search={(r, k) => `${r.code ?? ''} ${r.name} ${r.spec} ${r.barcode} ${supName[r.supplier_id] ?? ''}`.toLowerCase().includes(k)}
       onSave={save} onDelete={remove}
       toolbar={<>
@@ -171,7 +167,7 @@ export default function ItemsPage() {
         </select>
         <button className="btn" onClick={exportCsv}>CSV 書き出し</button>
         {isAdmin && <CsvImport headers={HEADERS} parse={parse} importRows={importRows} unit="品"
-          help="取引先は「取引先コード」で結びつけます。コードが空なら「取引先名」で探します。税率は 8 か 10。品番（Airレジ）は Airレジの商品ID（前のひな形の「品番」の列も読みます）。発注ライン・設定在庫数・入数・まとめ数は空でもかまいません（まとめ数があれば、在庫が発注ライン以下かつまとめ数以下のときにまとめ数を、なければ「設定在庫数 − 在庫」を自動で入れます。入数があれば個をケースに切り上げます）。CSV にない商品は消えません。品番（Airレジ）が空の行は、毎回新しく追加します。" />}
+          help="取引先は「取引先コード」で結びつけます。コードが空なら「取引先名」で探します。税率は 8 か 10。品番（Airレジ）は Airレジの商品ID（前のひな形の「品番」の列も読みます）。発注ライン・発注数単位・入数は空でもかまいません（発注数単位があれば、在庫が発注ライン以下かつ発注数単位以下のときに発注数単位を自動で入れます。空なら自動で入れません。入数があれば個をケースに切り上げます）。CSV にない商品は消えません。品番（Airレジ）が空の行は、毎回新しく追加します。" />}
       </>}
     />
   )

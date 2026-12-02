@@ -55,9 +55,9 @@ export interface Item {
   barcode: string           // バーコード（Airレジ）。品番で見つからないとき、在庫 CSV の「バーコード」と結びつける
   min_stock: number | null   // 発注ライン。手で発注するときの目安（在庫がこれを下回ると発注画面の行が赤くなる）
   note: string               // 備考。使う／使わないを切り替えたときの理由もここに残す
-  target_stock: number | null   // 設定在庫数。在庫 CSV から自動で入れる数量は「設定在庫数 − 在庫」。空なら自動で入れない
-  case_qty: number | null    // 入数（単位がケースのとき、1ケース何個か）。在庫・発注ライン・設定在庫数・まとめ数は個で数え、発注数はケースに切り上げる
-  order_lot: number | null   // まとめ数（個）。在庫が発注ライン以下かつまとめ数以下になったら、まとめ数を自動で入れる
+  target_stock: number | null   // 使わなくなった（前の「設定在庫数」。データは残してある）
+  case_qty: number | null    // 入数（単位がケースのとき、1ケース何個か）。在庫・発注ライン・発注数単位は個で数え、発注数はケースに切り上げる
+  order_lot: number | null   // 発注数単位（個）。在庫が発注ライン以下かつ発注数単位以下になったら、発注数単位を自動で入れる
   active: boolean
 }
 

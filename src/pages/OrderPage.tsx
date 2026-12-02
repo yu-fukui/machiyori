@@ -192,7 +192,7 @@ export default function OrderPage() {
         return d ? d * dir : byCode(a, b)
       }
       if (sort.key === 'short') {
-        // 足りない数（設定在庫数 − 在庫数）で並べる。在庫か設定在庫数がない商品は、いつもいちばん後ろ
+        // 足りない数（発注ライン − 在庫数）で並べる。在庫か発注ラインがない商品は、いつもいちばん後ろ
         const sa = shortBy(a), sb = shortBy(b)
         if (sa === null || sb === null) return sa === sb ? byCode(a, b) : sa === null ? 1 : -1
         return (sa - sb) * dir || byCode(a, b)
@@ -220,23 +220,20 @@ export default function OrderPage() {
   }
 
   // 在庫 CSV から自動で入れる発注数（発注の単位で）。入れないときは null
-  // ・まとめ数があれば：在庫が発注ライン以下、かつ まとめ数以下になったら、まとめ数
-  // ・なければ：在庫が設定在庫数より少なければ、設定在庫数 − 在庫
-  // 在庫・発注ライン・設定在庫数・まとめ数は個で数える。入数（ケース）があれば、ケースに切り上げる
+  // 在庫が発注ライン以下、かつ 発注数単位以下になったら、発注数単位。発注数単位が空なら入れない
+  // 在庫・発注ライン・発注数単位は個で数える。入数（ケース）があれば、ケースに切り上げる
   function autoQty(i: Item, n: number | undefined) {
     if (n === undefined) return null
     let pieces: number | null = null
-    if (i.order_lot != null) {
-      if (n <= i.order_lot && (i.min_stock == null || n <= i.min_stock)) pieces = i.order_lot
-    } else if (i.target_stock != null && n < i.target_stock) pieces = i.target_stock - n
+    if (i.order_lot != null && n <= i.order_lot && (i.min_stock == null || n <= i.min_stock)) pieces = i.order_lot
     if (pieces == null || pieces <= 0) return null
     return i.case_qty ? Math.ceil(pieces / i.case_qty) : pieces
   }
 
-  // 足りない数（設定在庫数 − 在庫数）。在庫か設定在庫数がなければ null
+  // 足りない数（発注ライン − 在庫数）。在庫か発注ラインがなければ null
   function shortBy(i: Item) {
     const n = stock?.qty[i.id]
-    return i.target_stock == null || n === undefined ? null : i.target_stock - n
+    return i.min_stock == null || n === undefined ? null : i.min_stock - n
   }
   // 行の色：在庫が発注ラインを下回ったら赤、発注ラインの 120% を切ったら黄
   function stockLevel(i: Item): 'short' | 'near' | null {
@@ -252,7 +249,7 @@ export default function OrderPage() {
     return i.min_stock != null && n !== undefined && n < i.min_stock
   }
 
-  // Airレジの在庫 CSV を読み、設定在庫数より少ない商品に「設定在庫数 − 在庫数」の数量を入れる
+  // Airレジの在庫 CSV を読み、在庫が発注ライン以下かつ発注数単位以下の商品に発注数単位を入れる
   async function readStock(file: File | undefined) {
     if (!file) return
     setStockMsg(''); setUnknown([])
@@ -305,7 +302,7 @@ export default function OrderPage() {
       setStock({ storeId, at: new Date().toISOString(), file: file.name, by: profile.name, qty }); setStaleOk(false)
       const filled = fillFromStock(qty)   // 前に自動で入れた数量は、新しい在庫で入れ直す
       const short = items.filter(i => i.min_stock != null && qty[i.id] !== undefined && qty[i.id] < i.min_stock).length
-      setStockMsg(`${Object.keys(qty).length}品の在庫を読み込んで保存しました${miss ? `（商品が見つからない行 ${miss}行）` : ''}。発注ラインを下回った商品は ${short}品です。設定在庫数より少ない ${filled}品に「設定在庫数 − 在庫」の数量を入れました。「数量を自動で入れる」で消すこともできます。`)
+      setStockMsg(`${Object.keys(qty).length}品の在庫を読み込んで保存しました${miss ? `（商品が見つからない行 ${miss}行）` : ''}。発注ラインを下回った商品は ${short}品です。${filled}品に発注数単位の数量を入れました。「数量を自動で入れる」で消すこともできます。`)
       setSort({ key: 'short', desc: true })
     } catch (e) { setStockMsg(errorText(e)) }
   }
@@ -345,14 +342,14 @@ export default function OrderPage() {
     if (!on) { clearAutoFilled(); return }
     if (!stock) return
     const filled = fillFromStock(stock.qty)
-    setStockMsg(filled ? `${filled}品に数量を入れました（まとめ数があればまとめ数、なければ「設定在庫数 − 在庫」。ケースの商品はケースに切り上げ）。数は直せます。` : '数量を入れる商品はありませんでした（設定在庫数・まとめ数が空か、在庫が足りているか、もう数量が入っています）。')
+    setStockMsg(filled ? `${filled}品に発注数単位の数量を入れました（ケースの商品はケースに切り上げ）。数は直せます。` : '数量を入れる商品はありませんでした（発注数単位が空か、在庫が足りているか、もう数量が入っています）。')
   }
 
   // 未登録の商品を、商品の CSV の形で書き出す（取引先・仕入れ価格などを書き足して「商品」画面で読み込む）
   function exportUnknown() {
     writeCsv(unknown.map(u => ({
       取引先コード: '', 取引先名: '', '品番（Airレジ）': u.id, 品名: u.name, 規格: '', 単位: '個', 仕入れ価格: '', 販売価格: '', 税率: '',
-      バーコード: u.barcode, 発注ライン: 10, 設定在庫数: 18, 使う: '1', 備考: u.category ? `Airレジのカテゴリー：${u.category}` : '',
+      バーコード: u.barcode, 発注ライン: 10, 発注数単位: '', 使う: '1', 備考: u.category ? `Airレジのカテゴリー：${u.category}` : '',
     })), ITEM_HEADERS, '未登録の商品.csv')
   }
 
@@ -470,7 +467,7 @@ export default function OrderPage() {
         </div>
         {stock && <div className="toolbar">
           <label className="switch"><input type="checkbox" role="switch" checked={!!autoFilled} onChange={e => toggleAuto(e.target.checked)} />
-            <span className="switch-track" aria-hidden="true" />在庫 CSV から発注数を自動で入れる（設定在庫数・まとめ数）</label>
+            <span className="switch-track" aria-hidden="true" />在庫 CSV から発注数単位を自動で入れる</label>
           {Object.keys(cart).length > 0 && (clearAsk
             ? <span className="row">
                 <span className="small">入っている数量（{Object.keys(cart).length}品）をすべて消しますか？</span>
@@ -500,7 +497,7 @@ export default function OrderPage() {
         )}
         <div className="tbl-wrap">
           <table className="list">
-            <thead><tr><th aria-label="お気に入り" /><th>品番（Airレジ）</th><th>品名・規格</th><th>取引先</th><th className="num">仕入れ(税抜)</th><th className="num">在庫</th><th className="num">発注ライン</th><th className="num">設定在庫数</th><th>使う</th><th className="num">数量</th></tr></thead>
+            <thead><tr><th aria-label="お気に入り" /><th>品番（Airレジ）</th><th>品名・規格</th><th>取引先</th><th className="num">仕入れ(税抜)</th><th className="num">在庫</th><th className="num">発注ライン</th><th className="num">発注数単位</th><th>使う</th><th className="num">数量</th></tr></thead>
             <tbody>
               {rows.map(i => (
                 <tr key={i.id} className={[cart[i.id] ? 'picked' : '', !i.active ? 'inactive' : stockLevel(i) ? `stock-${stockLevel(i)}` : ''].join(' ').trim() || undefined}>
@@ -513,7 +510,7 @@ export default function OrderPage() {
                   <td className="num">{yen(i.price)}</td>
                   <td className="num">{stock?.qty[i.id] ?? '—'}</td>
                   <td className="num sub">{i.min_stock ?? '—'}</td>
-                  <td className="num sub">{i.target_stock ?? '—'}</td>
+                  <td className="num sub">{i.order_lot ?? '—'}{i.order_lot != null && i.case_qty ? <div className="sub">{Math.ceil(i.order_lot / i.case_qty)}{i.unit}</div> : null}</td>
                   <td><ActiveToggle item={i} onDone={updateItem} /></td>
                   <td className="num">
                     {!i.active ? <span className="muted small">「使う」にすると<br />発注できます</span> : <span className="qty">
