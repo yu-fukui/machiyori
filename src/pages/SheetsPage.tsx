@@ -236,9 +236,10 @@ function SheetBlock({ order: o, reload, printTarget, faxPrinting, onPrint, regis
   }
 
   // PDF を作って保管庫（Supabase）に置く。メール・FAX の送信とドライブへの保存はこれを使う
+  // 取り消したあとの PDF（「取消」の印つき）は別のファイルにする。取り消す前の PDF は上書きしない
   async function uploadPdf() {
     const blob = await makePdf()
-    const path = `orders/${o.id}.pdf`
+    const path = o.status === 'cancelled' ? `orders/${o.id}_cancelled.pdf` : `orders/${o.id}.pdf`
     const up = await supabase.storage.from('order-pdfs').upload(path, blob, { upsert: true, contentType: 'application/pdf' })
     if (up.error) throw up.error
     const upd = await supabase.from('orders').update({ pdf_path: path }).eq('id', o.id)
@@ -271,7 +272,7 @@ function SheetBlock({ order: o, reload, printTarget, faxPrinting, onPrint, regis
     try {
       await keep()
       const blob = await uploadPdf()
-      downloadBlob(blob, `発注書_${o.order_no}_${o.supplier_snapshot.name}.pdf`)
+      downloadBlob(blob, `発注書_${o.order_no}_${o.supplier_snapshot.name}${o.status === 'cancelled' ? '_取消' : ''}.pdf`)
       void saveToDrive()
       if (!o.saved_at) await reload()
     } catch (e) { setError(errorText(e)) }
@@ -353,8 +354,22 @@ function SheetBlock({ order: o, reload, printTarget, faxPrinting, onPrint, regis
     setBusy('')
     if (error) { setError(errorText(error)); return }
     setConfirm(null)
+    if (fn === 'cancel_order') setSaveCancelled(true)
     await reload()
   }
+
+  // 取り消したら、「取消」の印つきの PDF を保管庫とドライブに別のファイルとして保存する（画面が取消の発注書になってから作る）
+  const [saveCancelled, setSaveCancelled] = useState(false)
+  useEffect(() => {
+    if (!saveCancelled || o.status !== 'cancelled') return
+    setSaveCancelled(false)
+    void (async () => {
+      setBusy('pdf')
+      try { await uploadPdf(); await saveToDrive(); toast('取消の発注書を PDF で保存しました（取り消す前の PDF はそのまま残っています）') }
+      catch (e) { setError(`取消の PDF を保存できませんでした：${errorText(e)}`) }
+      finally { setBusy('') }
+    })()
+  }, [saveCancelled, o.status]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const isPrimary = (m: 'email' | 'fax') => sup.send_method === m ? 'btn primary' : 'btn'
   const closed = o.status === 'cancelled'

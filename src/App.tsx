@@ -14,6 +14,7 @@ import StoresPage from './pages/StoresPage'
 import StaffPage from './pages/StaffPage'
 import SettingsPage from './pages/SettingsPage'
 import FinancePage from './pages/FinancePage'
+import HelpPage from './pages/HelpPage'
 import Icon, { type IconName } from './components/Icon'
 
 const NAV: { path: string; label: string; icon: IconName; admin?: boolean }[] = [
@@ -99,16 +100,17 @@ export default function App() {
   return (
     <AppContext.Provider value={data}>
       <header className="top no-print">
-        <a className="brand" href="#/order"><span className="brand-mark" aria-hidden="true">ま</span>まちより 発注</a>
+        <a className="brand" href="#/order"><span className="brand-mark" aria-hidden="true">小</span>小売店発注管理</a>
         <nav aria-label="メニュー">
           {NAV.filter(n => !n.admin || isAdmin).map(n => (
             <a key={n.path} href={'#/' + n.path} aria-current={page === n.path || (page === 'sheets' && n.path === 'history') ? 'page' : undefined}>
               <Icon name={n.icon} />{n.label}</a>
           ))}
         </nav>
+        <a className={page === 'help' ? 'btn small help-btn on' : 'btn small help-btn'} href="#/help" aria-current={page === 'help' ? 'page' : undefined}><Icon name="help" />使い方</a>
         <span className="who"><span className="avatar" aria-hidden="true">{(profile.name || profile.email || '?').slice(0, 1)}</span>
           <span className="who-name">{profile.name || profile.email}</span></span>
-        <button className="btn small quiet" onClick={() => supabase.auth.signOut()}><Icon name="logout" />ログアウト</button>
+        <button className="btn small quiet" onClick={() => supabase.auth.signOut()} title="ログアウト" aria-label="ログアウト"><Icon name="logout" /><span className="logout-text">ログアウト</span></button>
       </header>
       <main className="page">
         {!allowed ? <p className="muted">この画面は管理者だけが使えます。</p>
@@ -117,6 +119,7 @@ export default function App() {
           : page === 'history' ? <HistoryPage />
           : page === 'monthly' ? <MonthlyPage />
           : page === 'finance' ? <FinancePage />
+          : page === 'help' ? <HelpPage />
           : page === 'items' ? <ItemsPage />
           : page === 'suppliers' ? <SuppliersPage />
           : page === 'stores' ? <StoresPage />
