@@ -32,6 +32,7 @@ const NAV: { path: string; label: string; icon: IconName; admin?: boolean }[] = 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [profileMissing, setProfileMissing] = useState(false)   // ログインはしているが、アカウントが消されている
   const [stores, setStores] = useState<Store[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [settings, setSettings] = useState<Settings>({
@@ -51,8 +52,10 @@ export default function App() {
   const reload = useCallback(async () => {
     const uid = session?.user.id
     if (!uid) return
-    const p = await supabase.from('profiles').select('*').eq('id', uid).single()
+    setProfileMissing(false)
+    const p = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle()
     setProfile(p.data as Profile | null)
+    setProfileMissing(!p.error && !p.data)
     if (!p.data || p.data.role === 'pending') return
     const [st, su, se] = await Promise.all([
       supabase.from('stores').select('*').order('sort').order('code'),
@@ -80,6 +83,13 @@ export default function App() {
   }
   if (session === undefined) return <main className="center muted">読み込み中…</main>
   if (!session) return <LoginPage />
+  if (profileMissing) {
+    return <main className="center"><div className="panel narrow">
+      <h1>このアカウントは見つかりません</h1>
+      <p>アカウントが消されたか、作り直されました。ログアウトして、管理者から受け取った ID とパスワードでログインし直してください。</p>
+      <div className="row"><button className="btn primary" onClick={() => supabase.auth.signOut()}>ログアウトする</button></div>
+    </div></main>
+  }
   if (!profile) return <main className="center muted">読み込み中…</main>
   if (profile.role === 'pending') {
     return <main className="center"><div className="panel narrow">
