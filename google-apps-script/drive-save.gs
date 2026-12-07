@@ -1,5 +1,5 @@
 /**
- * まちより 発注：発注書の PDF を Google ドライブに保存する受け取り役（Google Apps Script）
+ * 小売店発注管理：発注書の PDF を Google ドライブに保存する受け取り役（Google Apps Script）
  *
  * 使い方（README の「Google ドライブへの保存」）
  *  1. https://script.google.com で新しいプロジェクトを作り、このファイルの中身を貼る

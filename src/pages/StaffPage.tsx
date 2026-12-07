@@ -11,8 +11,11 @@ const ROLE: Record<Role, string> = { pending: '使えない', staff: 'スタッ�
 async function callAdmin(body: Record<string, unknown>) {
   const { error } = await supabase.functions.invoke('admin-users', { body })
   if (error) {
-    const ctx = (error as { context?: Response }).context
-    const res = ctx ? await ctx.json().catch(() => null) : null
+    // context は Response のときと、そうでないとき（つながらなかったときなど）がある
+    const ctx = (error as { context?: unknown }).context
+    const resp = ctx && typeof (ctx as Response).json === 'function' ? ctx as Response : null
+    if (resp?.status === 404) throw new Error('アカウントを作る関数（admin-users）が Supabase に置かれていません。管理する人に、関数を置いてもらってください。')
+    const res = resp ? await resp.json().catch(() => null) : null
     throw new Error(res?.error || errorText(error))
   }
 }

@@ -5,7 +5,7 @@
 // 必要な秘密の値（Supabase の Edge Functions → Secrets に入れる。リポジトリには書かない）
 //   GMAIL_USER          送信に使う Gmail のアドレス。FAX サービスにはこのアドレスを送信元として登録する
 //   GMAIL_APP_PASSWORD  その Gmail のアプリ パスワード（16文字）
-//   MAIL_FROM_NAME      送信者の名前（なくてもよい。例 まちより 発注）
+//   MAIL_FROM_NAME      送信者の名前（なくてもよい。例 小売店発注管理）
 import { createClient } from 'npm:@supabase/supabase-js@2.95.3'
 import nodemailer from 'npm:nodemailer@7.0.13'
 import { Buffer } from 'node:buffer'

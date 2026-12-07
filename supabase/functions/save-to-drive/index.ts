@@ -37,7 +37,7 @@ Deno.serve(async req => {
 
   const { order_id } = await req.json().catch(() => ({}))
   if (typeof order_id !== 'string') return json({ error: '発注書の指定が正しくありません' }, 400)
-  const { data: order } = await admin.from('orders').select('id, order_no, order_date, pdf_path, supplier_snapshot').eq('id', order_id).single()
+  const { data: order } = await admin.from('orders').select('id, order_no, order_date, status, pdf_path, supplier_snapshot').eq('id', order_id).single()
   if (!order) return json({ error: '発注書が見つかりません' }, 404)
   if (!order.pdf_path) return json({ error: '発注書の PDF がありません。もう一度お試しください' }, 400)
 
@@ -52,7 +52,8 @@ Deno.serve(async req => {
       secret,
       folderId: settings.drive_folder_id,
       month: String(order.order_date).slice(0, 7),
-      filename: `発注書_${order.order_no}_${order.supplier_snapshot?.name ?? ''}.pdf`,
+      // 取り消した発注書は「_取消」を付けた別のファイルにする（取り消す前の PDF は上書きしない）
+      filename: `発注書_${order.order_no}_${order.supplier_snapshot?.name ?? ''}${order.status === 'cancelled' ? '_取消' : ''}.pdf`,
       content,
     }),
   })
