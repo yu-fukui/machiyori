@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { configured, supabase } from './lib/supabase'
+import { DEMO_EMAIL, DEMO_PASSWORD, demoSkipped, setDemoActive, skipDemo } from './lib/demo'
 import { AppContext, type AppData, useRoute } from './lib/app'
 import type { Profile, Settings, Store, Supplier } from './lib/types'
 import LoginPage from './pages/LoginPage'
@@ -44,7 +45,14 @@ export default function App() {
 
   useEffect(() => {
     if (!configured) return
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    supabase.auth.getSession().then(async ({ data }) => {
+      // デモ版：ログインしていなければ、見本のアカウントで自動でログインする
+      if (!data.session && !demoSkipped()) {
+        const r = await supabase.auth.signInWithPassword({ email: DEMO_EMAIL, password: DEMO_PASSWORD })
+        if (!r.error) { setSession(r.data.session); return }
+      }
+      setSession(data.session)
+    })
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
     return () => data.subscription.unsubscribe()
   }, [])
@@ -102,6 +110,8 @@ export default function App() {
     </div></main>
   }
 
+  const demo = session.user.email === DEMO_EMAIL
+  setDemoActive(demo)
   const isAdmin = profile.role === 'admin'
   const data: AppData = { profile, stores, suppliers, settings, isAdmin, reload, toast }
   const page = route[0] || 'order'
@@ -120,8 +130,9 @@ export default function App() {
         <a className={page === 'help' ? 'btn small help-btn on' : 'btn small help-btn'} href="#/help" aria-current={page === 'help' ? 'page' : undefined}><Icon name="help" />使い方</a>
         <span className="who"><span className="avatar" aria-hidden="true">{(profile.name || profile.email || '?').slice(0, 1)}</span>
           <span className="who-name">{profile.name || profile.email}</span></span>
-        <button className="btn small quiet" onClick={() => supabase.auth.signOut()} title="ログアウト" aria-label="ログアウト"><Icon name="logout" /><span className="logout-text">ログアウト</span></button>
+        <button className="btn small quiet" onClick={() => { skipDemo(); supabase.auth.signOut() }} title="ログアウト" aria-label="ログアウト"><Icon name="logout" /><span className="logout-text">ログアウト</span></button>
       </header>
+      {demo && <p className="demo-banner no-print">デモ版です。データは見本で、だれでも触れます。メール・FAX は実際には送りません。</p>}
       <main className="page">
         {!allowed ? <p className="muted">この画面は管理者だけが使えます。</p>
           : page === 'order' ? <OrderPage />

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { errorText } from '../lib/format'
 import { toLoginEmail } from '../lib/login'
+import { resumeDemo } from '../lib/demo'
 
 // アカウントは管理者が「スタッフ」の画面で作る。自分での登録はしない
 export default function LoginPage() {
@@ -37,6 +38,7 @@ export default function LoginPage() {
         {msg && <p className="msg">{msg}</p>}
         <button className="btn primary wide" disabled={busy}>ログイン</button>
         <p className="muted small">パスワードを忘れたときは、管理者に新しいパスワードを決めてもらってください。</p>
+        <button type="button" className="btn wide" onClick={() => { resumeDemo(); location.reload() }}>ログインせずにデモを見る</button>
       </form>
     </main>
   )

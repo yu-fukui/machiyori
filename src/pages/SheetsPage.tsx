@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { isDemo } from '../lib/demo'
 import { go, useApp } from '../lib/app'
 import type { Order } from '../lib/types'
 import { errorText, faxAddress, isPickup, jpDateTime, jpDateW, readLocal, statusLabel, viaLabel, writeLocal } from '../lib/format'
@@ -249,7 +250,7 @@ function SheetBlock({ order: o, reload, printTarget, faxPrinting, onPrint, regis
 
   // Google ドライブの指定フォルダに保存する（設定でフォルダを決めたときだけ）。失敗しても本来の操作は止めない
   async function saveToDrive() {
-    if (!settings.drive_folder_id) return
+    if (!settings.drive_folder_id || isDemo()) return
     const { error } = await supabase.functions.invoke('save-to-drive', { body: { order_id: o.id } })
     if (error) {
       const ctx = (error as { context?: Response }).context
@@ -298,6 +299,7 @@ function SheetBlock({ order: o, reload, printTarget, faxPrinting, onPrint, regis
   }
 
   async function send(via: 'email' | 'fax', quiet = false) {
+    if (isDemo()) { setError('デモ版のため、メール・FAX は実際には送りません。発注書の PDF はダウンロード・印刷で確かめられます。'); return false }
     setBusy(via); setError('')
     try {
       await uploadPdf()

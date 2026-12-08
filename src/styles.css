@@ -360,3 +360,6 @@ td.neg, b.neg { color: var(--danger); }
 .help-section .note { margin: 12px 0 0; }
 .help-section .note p { margin: 2px 0; }
 @media print { .help-toc, .help-tabs { display: none; } .help-section { break-inside: avoid; box-shadow: none; } }
+
+/* デモ版の案内（ログインなしで見ているとき） */
+.demo-banner { margin: 0; padding: 8px 16px; background: #fff6db; border-bottom: 1px solid #f1dc9c; color: #6b5200; font-size: 13px; text-align: center; }
